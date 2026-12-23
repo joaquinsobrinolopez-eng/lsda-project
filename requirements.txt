@@ -1,0 +1,9 @@
+pyspark>=3.3
+pandas<3
+pyarrow
+numpy
+matplotlib
+scikit-learn>=1.7.2,<1.10
+imbalanced-learn
+sklvq
+jupyter
