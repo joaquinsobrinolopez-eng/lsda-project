@@ -38,3 +38,44 @@ def fit_glvq_to_dataframe(
     prototypes_pdf = pd.DataFrame(prototypes, columns=feature_columns)
     prototypes_pdf.insert(0, "label", prototype_labels)
     return spark.createDataFrame(prototypes_pdf)
+
+
+def fit_glvq_partition(
+    pdf_iterator,
+    *,
+    feature_columns: Sequence[str],
+    prototype_n_per_class: int,
+    solver_params: dict[str, Any] | None = None,
+    random_state: int = 42,
+):
+    batches = list(pdf_iterator)
+    if not batches:
+        return
+
+    pdf = pd.concat(batches, ignore_index=True)
+    if pdf.empty:
+        return
+
+    partition_id = int(pdf["partition_id"].iloc[0])
+    X = pdf[feature_columns].to_numpy(dtype="float32")
+    y = pdf["label"].to_numpy(dtype=int)
+
+    if np.unique(y).size < 2:
+        raise ValueError(f"partition {partition_id} contains only one class")
+
+    prototypes, prototype_labels = fit_glvq(
+        X,
+        y,
+        prototype_n_per_class=prototype_n_per_class,
+        solver_params=solver_params,
+        random_state=random_state,
+    )
+
+    result = pd.DataFrame(prototypes, columns=feature_columns)
+    result.insert(0, "label", prototype_labels.astype(np.int32))
+    result.insert(
+        0,
+        "partition_id",
+        np.full(len(result), np.int32(partition_id), dtype=np.int32),
+    )
+    yield result
